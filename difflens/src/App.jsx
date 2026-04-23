@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback } from "react";
 
 /* ───────────────────────────────────────────
    DIFF ENGINE — LCS-based line & char diff
@@ -201,6 +201,77 @@ function StatsBar({ diff }) {
   );
 }
 
+function LineNumberedTextarea({ value, onChange, placeholder }) {
+  const textareaRef = useRef(null);
+  const gutterRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const lineCount = Math.max((value || "").split("\n").length, 1);
+
+  const syncScroll = () => {
+    if (gutterRef.current && textareaRef.current) {
+      gutterRef.current.scrollTop = textareaRef.current.scrollTop;
+    }
+  };
+
+  return (
+    <div style={{
+      display: "flex",
+      border: `1px solid ${focused ? "rgba(100,160,255,0.4)" : "rgba(140,140,160,0.15)"}`,
+      borderRadius: "10px",
+      background: "rgba(15,16,22,0.6)",
+      minHeight: "200px",
+      maxHeight: "40vh",
+      overflow: "hidden",
+      transition: "border-color 0.2s",
+    }}>
+      <div ref={gutterRef} style={{
+        width: "42px",
+        minWidth: "42px",
+        overflowY: "hidden",
+        paddingTop: "14px",
+        paddingBottom: "14px",
+        background: "rgba(8,9,16,0.45)",
+        borderRight: "1px solid rgba(140,140,160,0.08)",
+        textAlign: "right",
+        fontSize: "13px",
+        lineHeight: "1.7",
+        fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+        color: "rgba(140,140,160,0.3)",
+        userSelect: "none",
+        flexShrink: 0,
+      }}>
+        {Array.from({ length: lineCount }, (_, i) => (
+          <div key={i} style={{ paddingRight: "10px" }}>{i + 1}</div>
+        ))}
+      </div>
+      <textarea
+        ref={textareaRef}
+        value={value}
+        onChange={onChange}
+        onScroll={syncScroll}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder={placeholder}
+        spellCheck={false}
+        style={{
+          flex: 1,
+          minHeight: "200px",
+          padding: "14px",
+          border: "none",
+          outline: "none",
+          resize: "none",
+          fontSize: "13px",
+          fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+          lineHeight: "1.7",
+          background: "transparent",
+          color: "#d4d4dc",
+          overflowY: "auto",
+        }}
+      />
+    </div>
+  );
+}
+
 /* ───────────────────────────────────────────
    MAIN APP — single live view, no mode toggle
    ─────────────────────────────────────────── */
@@ -224,14 +295,6 @@ export default function App() {
     try { setter(await navigator.clipboard.readText()); } catch {}
   }, []);
 
-  const textareaStyle = {
-    width: "100%", minHeight: "200px", maxHeight: "40vh", padding: "14px", resize: "vertical",
-    border: "1px solid rgba(140,140,160,0.15)", borderRadius: "10px", fontSize: "13px",
-    fontFamily: "'JetBrains Mono', 'Fira Code', monospace", lineHeight: "1.7",
-    background: "rgba(15,16,22,0.6)", color: "#d4d4dc", outline: "none",
-    transition: "border-color 0.2s",
-  };
-
   const smallBtn = (onClick, label, extraStyle = {}) => (
     <button onClick={onClick} style={{
       padding: "3px 10px", borderRadius: "6px", fontSize: "11px", cursor: "pointer",
@@ -251,7 +314,6 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         body { margin: 0; background: #0c0d14; }
-        textarea:focus { border-color: rgba(100,160,255,0.4) !important; }
         textarea::placeholder { color: rgba(140,140,160,0.3); }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -310,8 +372,8 @@ export default function App() {
               </label>
               {smallBtn(handlePaste(setLeftText), "Paste")}
             </div>
-            <textarea value={leftText} onChange={e => setLeftText(e.target.value)}
-              placeholder="Paste or type original text…" style={textareaStyle} spellCheck={false} />
+            <LineNumberedTextarea value={leftText} onChange={e => setLeftText(e.target.value)}
+              placeholder="Paste or type original text…" />
           </div>
           <div style={{ flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -320,8 +382,8 @@ export default function App() {
               </label>
               {smallBtn(handlePaste(setRightText), "Paste")}
             </div>
-            <textarea value={rightText} onChange={e => setRightText(e.target.value)}
-              placeholder="Paste or type modified text…" style={textareaStyle} spellCheck={false} />
+            <LineNumberedTextarea value={rightText} onChange={e => setRightText(e.target.value)}
+              placeholder="Paste or type modified text…" />
           </div>
         </div>
 
