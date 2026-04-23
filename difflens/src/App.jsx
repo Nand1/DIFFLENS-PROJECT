@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 
 /* ───────────────────────────────────────────
    DIFF ENGINE — LCS-based line & char diff
@@ -11,7 +11,6 @@ function computeLCS(a, b) {
   for (let i = 1; i <= m; i++)
     for (let j = 1; j <= n; j++)
       dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-
   const result = [];
   let i = m, j = n;
   while (i > 0 && j > 0) {
@@ -26,7 +25,6 @@ function computeLineDiff(linesA, linesB) {
   const lcs = computeLCS(linesA, linesB);
   const result = [];
   let ai = 0, bi = 0, li = 0;
-
   while (li < lcs.length) {
     const { aIdx, bIdx } = lcs[li];
     while (ai < aIdx && bi < bIdx) {
@@ -53,14 +51,12 @@ function computeCharDiff(a, b) {
   const lcs = computeLCS(charsA, charsB);
   const left = [], right = [];
   let ai = 0, bi = 0, li = 0;
-
   while (li < lcs.length) {
     const { aIdx, bIdx } = lcs[li];
     if (ai < aIdx) left.push({ text: charsA.slice(ai, aIdx).join(""), type: "removed" });
     if (bi < bIdx) right.push({ text: charsB.slice(bi, bIdx).join(""), type: "added" });
-    const matchText = charsA[aIdx];
-    left.push({ text: matchText, type: "equal" });
-    right.push({ text: matchText, type: "equal" });
+    left.push({ text: charsA[aIdx], type: "equal" });
+    right.push({ text: charsB[bIdx], type: "equal" });
     ai = aIdx + 1; bi = bIdx + 1; li++;
   }
   if (ai < charsA.length) left.push({ text: charsA.slice(ai).join(""), type: "removed" });
@@ -72,111 +68,74 @@ function computeCharDiff(a, b) {
    SUB-COMPONENTS
    ─────────────────────────────────────────── */
 
-const SAMPLE_LEFT = `function greet(name) {
-  console.log("Hello, " + name);
-  return true;
-}
-
-const users = ["Alice", "Bob"];
-users.forEach(greet);`;
-
-const SAMPLE_RIGHT = `function greet(name, greeting = "Hello") {
-  console.log(greeting + ", " + name + "!");
-  return { success: true, name };
-}
-
-const users = ["Alice", "Bob", "Charlie"];
-users.forEach(u => greet(u));
-console.log("Done!");`;
-
 function CharHighlight({ segments, type }) {
   return (
     <span>
       {segments.map((seg, i) => (
         <span key={i} style={seg.type !== "equal" ? {
-          background: type === "removed" || seg.type === "removed" ? "rgba(255,90,90,0.35)" : "rgba(80,220,120,0.35)",
-          borderRadius: "2px",
-          padding: "0 1px",
+          background: type === "removed" || seg.type === "removed" ? "rgba(255,90,90,0.4)" : "rgba(80,220,120,0.4)",
+          borderRadius: "2px", padding: "0 1px",
         } : undefined}>{seg.text}</span>
       ))}
     </span>
   );
 }
 
-function DiffLine({ row, showCharDiff }) {
+function DiffLine({ row }) {
   const charDiff = useMemo(() => {
-    if (row.type === "changed" && showCharDiff) return computeCharDiff(row.left, row.right);
+    if (row.type === "changed") return computeCharDiff(row.left, row.right);
     return null;
-  }, [row, showCharDiff]);
+  }, [row]);
 
   const bgColors = {
     removed: "rgba(255,75,75,0.08)",
     added: "rgba(60,210,120,0.08)",
     changed: "rgba(255,190,50,0.06)",
-    equal: "transparent",
   };
   const gutterColors = {
     removed: "rgba(255,75,75,0.18)",
     added: "rgba(60,210,120,0.18)",
     changed: "rgba(255,190,50,0.15)",
-    equal: "transparent",
   };
-  const bg = bgColors[row.type];
-  const gbg = gutterColors[row.type];
 
   const lineStyle = {
-    display: "flex",
-    minHeight: "26px",
-    lineHeight: "26px",
-    fontSize: "13px",
+    display: "flex", minHeight: "26px", lineHeight: "26px", fontSize: "13px",
     fontFamily: "'JetBrains Mono', 'Fira Code', 'Source Code Pro', monospace",
     borderBottom: "1px solid rgba(140,140,160,0.07)",
   };
   const gutterStyle = {
-    width: "48px",
-    minWidth: "48px",
-    textAlign: "right",
-    padding: "0 10px 0 0",
-    color: "rgba(140,140,160,0.55)",
-    fontSize: "11px",
-    userSelect: "none",
-    background: gbg,
-    borderRight: "1px solid rgba(140,140,160,0.1)",
+    width: "44px", minWidth: "44px", textAlign: "right", padding: "0 8px 0 0",
+    color: "rgba(140,140,160,0.5)", fontSize: "11px", userSelect: "none",
+    background: gutterColors[row.type], borderRight: "1px solid rgba(140,140,160,0.1)",
   };
   const cellStyle = {
-    flex: 1,
-    padding: "0 12px",
-    whiteSpace: "pre",
-    overflow: "hidden",
-    background: bg,
-    minWidth: 0,
+    flex: 1, padding: "0 12px", whiteSpace: "pre", overflow: "hidden",
+    background: bgColors[row.type], minWidth: 0,
   };
-  const symbolStyle = {
-    width: "24px",
-    minWidth: "24px",
-    textAlign: "center",
-    fontWeight: 700,
-    fontSize: "13px",
-    userSelect: "none",
-    background: gbg,
-  };
-  const symbols = { removed: "−", added: "+", changed: "~", equal: " " };
-  const symbolColors = { removed: "#ff5555", added: "#44cc77", changed: "#e8a530", equal: "transparent" };
+  const symbols = { removed: "−", added: "+", changed: "~" };
+  const symbolColors = { removed: "#ff5555", added: "#44cc77", changed: "#e8a530" };
+  const symbolStyle = (visible) => ({
+    width: "22px", minWidth: "22px", textAlign: "center", fontWeight: 700, fontSize: "13px",
+    userSelect: "none", background: gutterColors[row.type],
+    color: visible ? symbolColors[row.type] : "transparent",
+  });
 
   return (
     <div style={{ display: "flex" }}>
+      {/* LEFT */}
       <div style={{ ...lineStyle, flex: 1, borderRight: "2px solid rgba(140,140,160,0.12)" }}>
         <div style={gutterStyle}>{row.leftNum ?? ""}</div>
-        <div style={{ ...symbolStyle, color: row.type === "added" ? "transparent" : symbolColors[row.type] }}>
+        <div style={symbolStyle(row.type !== "added")}>
           {row.type === "added" ? "" : symbols[row.type]}
         </div>
         <div style={cellStyle}>
           {row.left == null ? "" : charDiff ? <CharHighlight segments={charDiff.left} type="removed" /> : row.left}
         </div>
       </div>
+      {/* RIGHT */}
       <div style={{ ...lineStyle, flex: 1 }}>
         <div style={gutterStyle}>{row.rightNum ?? ""}</div>
-        <div style={{ ...symbolStyle, color: row.type === "removed" ? "transparent" : symbolColors[row.type] }}>
+        <div style={symbolStyle(row.type !== "removed")}>
           {row.type === "removed" ? "" : symbols[row.type]}
         </div>
         <div style={cellStyle}>
@@ -190,96 +149,102 @@ function DiffLine({ row, showCharDiff }) {
 function StatsBar({ diff }) {
   const stats = useMemo(() => {
     let added = 0, removed = 0, changed = 0, equal = 0;
-    diff.forEach(r => { if (r.type === "added") added++; else if (r.type === "removed") removed++; else if (r.type === "changed") changed++; else equal++; });
+    diff.forEach(r => {
+      if (r.type === "added") added++;
+      else if (r.type === "removed") removed++;
+      else if (r.type === "changed") changed++;
+      else equal++;
+    });
     return { added, removed, changed, equal, total: diff.length };
   }, [diff]);
 
-  const pill = (color, label, count) => (
+  const identical = stats.added === 0 && stats.removed === 0 && stats.changed === 0;
+
+  const pill = (color, label, count) => count === 0 ? null : (
     <div key={label} style={{
       display: "inline-flex", alignItems: "center", gap: "6px",
       padding: "4px 12px", borderRadius: "20px",
       background: `${color}15`, border: `1px solid ${color}30`,
       fontSize: "12px", fontWeight: 600, fontFamily: "'JetBrains Mono', monospace",
     }}>
-      <span style={{ width: 8, height: 8, borderRadius: "50%", background: color, display: "inline-block" }} />
+      <span style={{ width: 7, height: 7, borderRadius: "50%", background: color, display: "inline-block" }} />
       <span style={{ color: "rgba(180,180,195,0.85)" }}>{label}</span>
       <span style={{ color }}>{count}</span>
     </div>
   );
 
   return (
-    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-      {pill("#44cc77", "Added", stats.added)}
-      {pill("#ff5555", "Removed", stats.removed)}
-      {pill("#e8a530", "Changed", stats.changed)}
-      {pill("#7788aa", "Unchanged", stats.equal)}
-      <div style={{
-        marginLeft: "auto", fontSize: "11px", color: "rgba(140,140,160,0.6)",
-        fontFamily: "'JetBrains Mono', monospace",
-      }}>
-        {stats.total} lines total
-      </div>
+    <div style={{
+      display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center",
+      padding: "10px 16px", borderRadius: "10px",
+      background: identical ? "rgba(60,210,120,0.05)" : "rgba(255,255,255,0.02)",
+      border: `1px solid ${identical ? "rgba(60,210,120,0.15)" : "rgba(140,140,160,0.08)"}`,
+    }}>
+      {identical ? (
+        <span style={{ fontSize: "13px", color: "#44cc77", fontWeight: 600 }}>
+          ✓ Texts are identical
+        </span>
+      ) : (
+        <>
+          {pill("#44cc77", "Added", stats.added)}
+          {pill("#ff5555", "Removed", stats.removed)}
+          {pill("#e8a530", "Modified", stats.changed)}
+          <div style={{
+            marginLeft: "auto", fontSize: "11px", color: "rgba(140,140,160,0.5)",
+            fontFamily: "'JetBrains Mono', monospace",
+          }}>
+            {stats.equal}/{stats.total} lines match
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 /* ───────────────────────────────────────────
-   MAIN APP
+   MAIN APP — single live view, no mode toggle
    ─────────────────────────────────────────── */
 
 export default function App() {
-  const [leftText, setLeftText] = useState(SAMPLE_LEFT);
-  const [rightText, setRightText] = useState(SAMPLE_RIGHT);
-  const [showDiff, setShowDiff] = useState(false);
-  const [charDiffOn, setCharDiffOn] = useState(true);
-  const [filter, setFilter] = useState("all");
-  const diffRef = useRef(null);
+  const [leftText, setLeftText] = useState("");
+  const [rightText, setRightText] = useState("");
 
   const diff = useMemo(() => {
-    if (!showDiff) return [];
+    if (!leftText && !rightText) return [];
     return computeLineDiff(leftText.split("\n"), rightText.split("\n"));
-  }, [leftText, rightText, showDiff]);
+  }, [leftText, rightText]);
 
-  const filteredDiff = useMemo(() => {
-    if (filter === "all") return diff;
-    if (filter === "changes") return diff.filter(r => r.type !== "equal");
-    return diff.filter(r => r.type === filter);
-  }, [diff, filter]);
+  const diffOnly = useMemo(() => diff.filter(r => r.type !== "equal"), [diff]);
+  const hasContent = leftText.length > 0 || rightText.length > 0;
 
-  const handleCompare = () => setShowDiff(true);
-  const handleEdit = () => setShowDiff(false);
-  const handleSwap = () => { const t = leftText; setLeftText(rightText); setRightText(t); };
-  const handleClear = () => { setLeftText(""); setRightText(""); setShowDiff(false); };
+  const handleSwap = () => { setLeftText(rightText); setRightText(leftText); };
+  const handleClear = () => { setLeftText(""); setRightText(""); };
 
   const handlePaste = useCallback((setter) => async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      setter(text);
-    } catch { /* clipboard access denied */ }
+    try { setter(await navigator.clipboard.readText()); } catch {}
   }, []);
 
-  const filterBtn = (value, label) => (
-    <button key={value} onClick={() => setFilter(value)} style={{
-      padding: "5px 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
-      border: filter === value ? "1px solid rgba(100,160,255,0.5)" : "1px solid rgba(140,140,160,0.15)",
-      background: filter === value ? "rgba(100,160,255,0.12)" : "rgba(255,255,255,0.03)",
-      color: filter === value ? "#6ba3ff" : "rgba(180,180,195,0.7)",
-      transition: "all 0.15s",
-      fontFamily: "'DM Sans', sans-serif",
+  const textareaStyle = {
+    width: "100%", minHeight: "200px", maxHeight: "40vh", padding: "14px", resize: "vertical",
+    border: "1px solid rgba(140,140,160,0.15)", borderRadius: "10px", fontSize: "13px",
+    fontFamily: "'JetBrains Mono', 'Fira Code', monospace", lineHeight: "1.7",
+    background: "rgba(15,16,22,0.6)", color: "#d4d4dc", outline: "none",
+    transition: "border-color 0.2s",
+  };
+
+  const smallBtn = (onClick, label, extraStyle = {}) => (
+    <button onClick={onClick} style={{
+      padding: "3px 10px", borderRadius: "6px", fontSize: "11px", cursor: "pointer",
+      background: "rgba(255,255,255,0.04)", border: "1px solid rgba(140,140,160,0.15)",
+      color: "rgba(180,180,195,0.6)", fontFamily: "'DM Sans', sans-serif",
+      transition: "all 0.15s", ...extraStyle,
     }}>{label}</button>
   );
 
-  const textareaStyle = {
-    flex: 1, minHeight: "340px", padding: "16px", border: "1px solid rgba(140,140,160,0.15)",
-    borderRadius: "10px", resize: "vertical", fontSize: "13px",
-    fontFamily: "'JetBrains Mono', 'Fira Code', monospace", lineHeight: "1.7",
-    background: "rgba(15,16,22,0.6)", color: "#d4d4dc",
-    outline: "none", transition: "border-color 0.2s",
-  };
-
   return (
     <div style={{
-      minHeight: "100vh", background: "linear-gradient(170deg, #0c0d14 0%, #12131d 40%, #0f1018 100%)",
+      minHeight: "100vh",
+      background: "linear-gradient(170deg, #0c0d14 0%, #12131d 40%, #0f1018 100%)",
       color: "#d4d4dc", fontFamily: "'DM Sans', system-ui, sans-serif",
     }}>
       <style>{`
@@ -287,204 +252,120 @@ export default function App() {
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         body { margin: 0; background: #0c0d14; }
         textarea:focus { border-color: rgba(100,160,255,0.4) !important; }
-        textarea::placeholder { color: rgba(140,140,160,0.35); }
+        textarea::placeholder { color: rgba(140,140,160,0.3); }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(140,140,160,0.2); border-radius: 3px; }
-        @keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+        @keyframes fadeUp { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
       `}</style>
 
       {/* HEADER */}
       <header style={{
-        padding: "20px 32px", display: "flex", alignItems: "center", justifyContent: "space-between",
+        padding: "16px 28px", display: "flex", alignItems: "center", justifyContent: "space-between",
         borderBottom: "1px solid rgba(140,140,160,0.08)",
         background: "rgba(12,13,20,0.7)", backdropFilter: "blur(12px)",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{
-            width: 36, height: 36, borderRadius: "10px",
+            width: 34, height: 34, borderRadius: "9px",
             background: "linear-gradient(135deg, #6ba3ff 0%, #a78bfa 100%)",
             display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: "18px", fontWeight: 700, color: "#fff",
+            fontSize: "17px", fontWeight: 700, color: "#fff",
             boxShadow: "0 2px 12px rgba(107,163,255,0.25)",
           }}>⇄</div>
           <div>
-            <h1 style={{ fontSize: "18px", fontWeight: 700, letterSpacing: "-0.3px", color: "#eaeaf0" }}>
-              DiffLens
-            </h1>
-            <p style={{ fontSize: "11px", color: "rgba(140,140,160,0.5)", marginTop: "1px" }}>
-              Client-side text comparison · Nothing stored
+            <h1 style={{ fontSize: "17px", fontWeight: 700, letterSpacing: "-0.3px", color: "#eaeaf0" }}>DiffLens</h1>
+            <p style={{ fontSize: "10px", color: "rgba(140,140,160,0.45)", marginTop: "1px" }}>
+              Real-time text comparison · Nothing stored
             </p>
           </div>
         </div>
-        <div style={{
-          display: "flex", alignItems: "center", gap: "6px",
-          padding: "5px 12px", borderRadius: "20px",
-          background: "rgba(60,210,120,0.08)", border: "1px solid rgba(60,210,120,0.2)",
-        }}>
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#44cc77", display: "inline-block",
-            boxShadow: "0 0 6px rgba(60,210,120,0.5)" }} />
-          <span style={{ fontSize: "11px", fontWeight: 600, color: "#44cc77" }}>100% Private</span>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          {hasContent && (
+            <div style={{ display: "flex", gap: "6px" }}>
+              {smallBtn(handleSwap, "⇄ Swap")}
+              {smallBtn(handleClear, "Clear", { borderColor: "rgba(255,75,75,0.2)", color: "rgba(255,120,120,0.7)" })}
+            </div>
+          )}
+          <div style={{
+            display: "flex", alignItems: "center", gap: "5px",
+            padding: "4px 10px", borderRadius: "20px",
+            background: "rgba(60,210,120,0.08)", border: "1px solid rgba(60,210,120,0.2)",
+          }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#44cc77",
+              boxShadow: "0 0 6px rgba(60,210,120,0.5)", display: "inline-block" }} />
+            <span style={{ fontSize: "10px", fontWeight: 600, color: "#44cc77" }}>Private</span>
+          </div>
         </div>
       </header>
 
-      <main style={{ maxWidth: "1360px", margin: "0 auto", padding: "28px 24px" }}>
-        {!showDiff ? (
-          /* ─── EDITOR MODE ─── */
-          <div style={{ animation: "fadeUp 0.3s ease" }}>
-            <div style={{ display: "flex", gap: "20px", marginBottom: "20px", flexWrap: "wrap" }}>
-              {/* Left Panel */}
-              <div style={{ flex: 1, minWidth: "300px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label style={{ fontSize: "13px", fontWeight: 600, color: "rgba(180,180,195,0.8)" }}>
-                    Original Text
-                  </label>
-                  <button onClick={handlePaste(setLeftText)} style={{
-                    padding: "3px 10px", borderRadius: "6px", fontSize: "11px", cursor: "pointer",
-                    background: "rgba(255,255,255,0.04)", border: "1px solid rgba(140,140,160,0.15)",
-                    color: "rgba(180,180,195,0.6)", fontFamily: "'DM Sans', sans-serif",
-                  }}>Paste</button>
-                </div>
-                <textarea
-                  value={leftText} onChange={e => setLeftText(e.target.value)}
-                  placeholder="Paste or type original text here…"
-                  style={textareaStyle}
-                  spellCheck={false}
-                />
-              </div>
+      <main style={{ maxWidth: "1400px", margin: "0 auto", padding: "20px 20px 40px" }}>
 
-              {/* Right Panel */}
-              <div style={{ flex: 1, minWidth: "300px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label style={{ fontSize: "13px", fontWeight: 600, color: "rgba(180,180,195,0.8)" }}>
-                    Modified Text
-                  </label>
-                  <button onClick={handlePaste(setRightText)} style={{
-                    padding: "3px 10px", borderRadius: "6px", fontSize: "11px", cursor: "pointer",
-                    background: "rgba(255,255,255,0.04)", border: "1px solid rgba(140,140,160,0.15)",
-                    color: "rgba(180,180,195,0.6)", fontFamily: "'DM Sans', sans-serif",
-                  }}>Paste</button>
-                </div>
-                <textarea
-                  value={rightText} onChange={e => setRightText(e.target.value)}
-                  placeholder="Paste or type modified text here…"
-                  style={textareaStyle}
-                  spellCheck={false}
-                />
-              </div>
+        {/* ─── EDITOR PANELS (always visible) ─── */}
+        <div style={{ display: "flex", gap: "16px", marginBottom: "16px", flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "6px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label style={{ fontSize: "12px", fontWeight: 600, color: "rgba(180,180,195,0.7)", letterSpacing: "0.3px", textTransform: "uppercase" }}>
+                Original
+              </label>
+              {smallBtn(handlePaste(setLeftText), "Paste")}
             </div>
+            <textarea value={leftText} onChange={e => setLeftText(e.target.value)}
+              placeholder="Paste or type original text…" style={textareaStyle} spellCheck={false} />
+          </div>
+          <div style={{ flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "6px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label style={{ fontSize: "12px", fontWeight: 600, color: "rgba(180,180,195,0.7)", letterSpacing: "0.3px", textTransform: "uppercase" }}>
+                Modified
+              </label>
+              {smallBtn(handlePaste(setRightText), "Paste")}
+            </div>
+            <textarea value={rightText} onChange={e => setRightText(e.target.value)}
+              placeholder="Paste or type modified text…" style={textareaStyle} spellCheck={false} />
+          </div>
+        </div>
 
-            {/* Action Buttons */}
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-              <button onClick={handleCompare} disabled={!leftText && !rightText} style={{
-                padding: "11px 36px", borderRadius: "10px", fontSize: "14px", fontWeight: 700,
-                cursor: (!leftText && !rightText) ? "not-allowed" : "pointer",
-                background: (!leftText && !rightText) ? "rgba(100,160,255,0.15)" : "linear-gradient(135deg, #5a95f5 0%, #7c6cf0 100%)",
-                border: "none", color: "#fff", letterSpacing: "0.3px",
-                boxShadow: (!leftText && !rightText) ? "none" : "0 4px 20px rgba(100,160,255,0.25)",
-                transition: "all 0.2s", fontFamily: "'DM Sans', sans-serif",
-              }}>Compare</button>
-              <button onClick={handleSwap} style={{
-                padding: "11px 24px", borderRadius: "10px", fontSize: "14px", fontWeight: 600,
-                cursor: "pointer", background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(140,140,160,0.2)", color: "rgba(200,200,215,0.8)",
-                transition: "all 0.2s", fontFamily: "'DM Sans', sans-serif",
-              }}>⇄ Swap</button>
-              <button onClick={handleClear} style={{
-                padding: "11px 24px", borderRadius: "10px", fontSize: "14px", fontWeight: 600,
-                cursor: "pointer", background: "rgba(255,75,75,0.06)",
-                border: "1px solid rgba(255,75,75,0.2)", color: "rgba(255,120,120,0.8)",
-                transition: "all 0.2s", fontFamily: "'DM Sans', sans-serif",
-              }}>Clear</button>
-            </div>
-
-            {/* Privacy Note */}
-            <div style={{
-              marginTop: "28px", padding: "16px 20px", borderRadius: "10px",
-              background: "rgba(255,255,255,0.02)", border: "1px solid rgba(140,140,160,0.08)",
-              display: "flex", gap: "14px", alignItems: "flex-start",
-            }}>
-              <span style={{ fontSize: "20px", lineHeight: 1 }}>🔒</span>
-              <div>
-                <p style={{ fontSize: "13px", fontWeight: 600, color: "rgba(200,200,215,0.8)", marginBottom: "4px" }}>
-                  Your data never leaves your browser
-                </p>
-                <p style={{ fontSize: "12px", color: "rgba(140,140,160,0.55)", lineHeight: 1.5 }}>
-                  All comparisons run entirely in your browser using JavaScript. No text is sent to any server,
-                  saved to any database, or stored in cookies or local storage. Close the tab, and it's gone.
-                </p>
-              </div>
-            </div>
+        {/* ─── LIVE DIFF RESULTS ─── */}
+        {!hasContent ? (
+          <div style={{
+            padding: "48px 20px", textAlign: "center", borderRadius: "12px",
+            border: "1px dashed rgba(140,140,160,0.12)", background: "rgba(255,255,255,0.01)",
+          }}>
+            <p style={{ fontSize: "15px", color: "rgba(180,180,195,0.5)", fontWeight: 500, marginBottom: "8px" }}>
+              Paste text into both panels to see differences
+            </p>
+            <p style={{ fontSize: "12px", color: "rgba(140,140,160,0.35)", maxWidth: "400px", margin: "0 auto", lineHeight: 1.6 }}>
+              🔒 Everything runs in your browser. No data is sent anywhere, stored in cookies, or saved to disk.
+            </p>
           </div>
         ) : (
-          /* ─── DIFF VIEW ─── */
-          <div style={{ animation: "fadeUp 0.3s ease" }}>
-            {/* Toolbar */}
-            <div style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between",
-              marginBottom: "16px", flexWrap: "wrap", gap: "12px",
-            }}>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                <button onClick={handleEdit} style={{
-                  padding: "7px 18px", borderRadius: "8px", fontSize: "13px", fontWeight: 600,
-                  cursor: "pointer", background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(140,140,160,0.2)", color: "rgba(200,200,215,0.8)",
-                  fontFamily: "'DM Sans', sans-serif",
-                }}>← Edit</button>
-                {filterBtn("all", "All")}
-                {filterBtn("changes", "Changes Only")}
-                {filterBtn("added", "Added")}
-                {filterBtn("removed", "Removed")}
-              </div>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "12px", color: "rgba(180,180,195,0.7)" }}>
-                <input type="checkbox" checked={charDiffOn} onChange={e => setCharDiffOn(e.target.checked)}
-                  style={{ accentColor: "#6ba3ff" }} />
-                Character-level diff
-              </label>
-            </div>
-
-            {/* Stats */}
-            <div style={{ marginBottom: "14px" }}>
+          <div style={{ animation: "fadeUp 0.2s ease" }}>
+            <div style={{ marginBottom: "12px" }}>
               <StatsBar diff={diff} />
             </div>
 
-            {/* Diff Table */}
-            <div ref={diffRef} style={{
-              borderRadius: "12px", border: "1px solid rgba(140,140,160,0.12)",
-              overflow: "auto", maxHeight: "65vh",
-              background: "rgba(15,16,22,0.5)",
-              boxShadow: "0 4px 24px rgba(0,0,0,0.2)",
-            }}>
-              {/* Column Headers */}
+            {diffOnly.length > 0 && (
               <div style={{
-                display: "flex", position: "sticky", top: 0, zIndex: 2,
-                background: "rgba(18,19,29,0.95)", backdropFilter: "blur(8px)",
-                borderBottom: "1px solid rgba(140,140,160,0.12)",
-                fontSize: "11px", fontWeight: 700, color: "rgba(160,160,180,0.6)",
-                textTransform: "uppercase", letterSpacing: "0.8px",
+                borderRadius: "12px", border: "1px solid rgba(140,140,160,0.12)",
+                overflow: "auto", maxHeight: "50vh",
+                background: "rgba(15,16,22,0.5)",
+                boxShadow: "0 4px 24px rgba(0,0,0,0.2)",
               }}>
-                <div style={{ flex: 1, padding: "10px 16px", borderRight: "2px solid rgba(140,140,160,0.12)" }}>Original</div>
-                <div style={{ flex: 1, padding: "10px 16px" }}>Modified</div>
-              </div>
-
-              {filteredDiff.length === 0 ? (
-                <div style={{ padding: "48px", textAlign: "center", color: "rgba(140,140,160,0.4)" }}>
-                  {diff.length === 0 ? "Texts are identical — no differences found." :
-                    "No lines match the current filter."}
+                <div style={{
+                  display: "flex", position: "sticky", top: 0, zIndex: 2,
+                  background: "rgba(18,19,29,0.95)", backdropFilter: "blur(8px)",
+                  borderBottom: "1px solid rgba(140,140,160,0.12)",
+                  fontSize: "10px", fontWeight: 700, color: "rgba(160,160,180,0.5)",
+                  textTransform: "uppercase", letterSpacing: "0.8px",
+                }}>
+                  <div style={{ flex: 1, padding: "8px 14px", borderRight: "2px solid rgba(140,140,160,0.12)" }}>Original</div>
+                  <div style={{ flex: 1, padding: "8px 14px" }}>Modified</div>
                 </div>
-              ) : (
-                filteredDiff.map((row, i) => (
-                  <DiffLine key={i} row={row} showCharDiff={charDiffOn} />
-                ))
-              )}
-            </div>
-
-            <p style={{
-              textAlign: "center", marginTop: "16px",
-              fontSize: "11px", color: "rgba(140,140,160,0.35)",
-            }}>
-              🔒 Nothing stored — all processing happens in your browser
-            </p>
+                {diffOnly.map((row, i) => (
+                  <DiffLine key={i} row={row} />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>
